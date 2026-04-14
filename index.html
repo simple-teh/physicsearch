@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhysicSearch — Apple Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        :root {
+            --apple-bg: #f5f5f7;
+            --apple-card: rgba(255, 255, 255, 0.72);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--apple-bg);
+            -webkit-font-smoothing: antialiased;
+        }
+        .glass {
+            background: var(--apple-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        .formula-card {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .formula-card:hover {
+            transform: scale(1.02);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+        }
+        input::placeholder { color: #86868b; }
+        .apple-button {
+            transition: all 0.2s ease;
+        }
+        .apple-button:active {
+            transform: scale(0.95);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d2d2d7; border-radius: 10px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="text-[#1d1d1f] pb-20">
+
+    <div id="app" class="max-w-5xl mx-auto px-6 py-12">
+        <!-- Apple style Header -->
+        <header class="text-center mb-16">
+            <h1 class="text-5xl font-bold tracking-tight mb-4">Физика</h1>
+            <p class="text-xl text-[#86868b] font-medium">Интерактивный справочник формул нового поколения.</p>
+        </header>
+
+        <!-- Search & Filters Sticky Bar -->
+        <div class="sticky top-6 z-50 mb-12">
+            <div class="glass rounded-3xl p-4 shadow-xl">
+                <div class="flex flex-col gap-4">
+                    <div class="relative w-full">
+                        <input 
+                            type="text" 
+                            id="search-input" 
+                            placeholder="Поиск по названию, теме или величине..." 
+                            class="w-full bg-[#f5f5f7] border-none rounded-2xl py-3.5 pl-12 pr-4 text-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        >
+                        <svg class="w-5 h-5 absolute left-4 top-4.5 text-[#86868b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="category-filters">
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-[#1d1d1f] text-white text-sm font-medium" data-category="all">Все</button>
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm" data-category="Механика">Механика</button>
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm" data-category="Термодинамика">Термодинамика</button>
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm" data-category="Электричество">Электричество</button>
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm" data-category="Оптика">Оптика</button>
+                        <button class="cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm" data-category="Ядерная">Ядерная</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid -->
+        <div id="results-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+        <div id="empty-state" class="hidden text-center py-24">
+            <div class="text-6xl mb-4">🔍</div>
+            <p class="text-[#86868b] text-xl">Ничего не найдено</p>
+        </div>
+    </div>
+
+    <!-- Modal for Calculation -->
+    <div id="calc-modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+        <div class="glass max-w-lg w-full rounded-[2.5rem] p-8 shadow-2xl relative overflow-y-auto max-h-[90vh]">
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-[#86868b] hover:text-black transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <script>
+        const formulas = [
+            // МЕХАНИКА
+            {
+                id: 1,
+                name: "Второй закон Ньютона",
+                category: "Механика",
+                latex: "F = m \\cdot a",
+                description: "Сила прямо пропорциональна массе тела и его ускорению.",
+                params: [
+                    { label: "Масса (m)", key: "m", unit: "кг" },
+                    { label: "Ускорение (a)", key: "a", unit: "м/с²" }
+                ],
+                calc: (p) => p.m * p.a,
+                resultLabel: "Сила (F)",
+                unit: "Н"
+            },
+            {
+                id: 2,
+                name: "Закон всемирного тяготения",
+                category: "Механика",
+                latex: "F = G \\frac{m_1 m_2}{r^2}",
+                description: "Сила взаимного притяжения двух тел.",
+                params: [
+                    { label: "Масса 1 (m1)", key: "m1", unit: "кг" },
+                    { label: "Масса 2 (m2)", key: "m2", unit: "кг" },
+                    { label: "Расстояние (r)", key: "r", unit: "м" }
+                ],
+                calc: (p) => (6.674e-11 * p.m1 * p.m2) / (p.r * p.r),
+                resultLabel: "Сила гравитации (F)",
+                unit: "Н"
+            },
+            {
+                id: 3,
+                name: "Импульс тела",
+                category: "Механика",
+                latex: "p = m \\cdot v",
+                description: "Векторная величина, равная произведению массы на скорость.",
+                params: [
+                    { label: "Масса (m)", key: "m", unit: "кг" },
+                    { label: "Скорость (v)", key: "v", unit: "м/с" }
+                ],
+                calc: (p) => p.m * p.v,
+                resultLabel: "Импульс (p)",
+                unit: "кг·м/с"
+            },
+            {
+                id: 4,
+                name: "Давление",
+                category: "Механика",
+                latex: "P = \\frac{F}{S}",
+                description: "Сила, действующая на единицу площади поверхности.",
+                params: [
+                    { label: "Сила (F)", key: "f", unit: "Н" },
+                    { label: "Площадь (S)", key: "s", unit: "м²" }
+                ],
+                calc: (p) => p.f / p.s,
+                resultLabel: "Давление (P)",
+                unit: "Па"
+            },
+
+            // ЭЛЕКТРИЧЕСТВО
+            {
+                id: 5,
+                name: "Закон Ома",
+                category: "Электричество",
+                latex: "I = \\frac{U}{R}",
+                description: "Сила тока в участке цепи.",
+                params: [
+                    { label: "Напряжение (U)", key: "u", unit: "В" },
+                    { label: "Сопротивление (R)", key: "r", unit: "Ом" }
+                ],
+                calc: (p) => p.u / p.r,
+                resultLabel: "Сила тока (I)",
+                unit: "А"
+            },
+            {
+                id: 6,
+                name: "Электрическая мощность",
+                category: "Электричество",
+                latex: "P = U \\cdot I",
+                description: "Работа тока, совершаемая за единицу времени.",
+                params: [
+                    { label: "Напряжение (U)", key: "u", unit: "В" },
+                    { label: "Сила тока (I)", key: "i", unit: "А" }
+                ],
+                calc: (p) => p.u * p.i,
+                resultLabel: "Мощность (P)",
+                unit: "Вт"
+            },
+            {
+                id: 7,
+                name: "Емкость конденсатора",
+                category: "Электричество",
+                latex: "C = \\frac{q}{U}",
+                description: "Способность проводника накапливать электрический заряд.",
+                params: [
+                    { label: "Заряд (q)", key: "q", unit: "Кл" },
+                    { label: "Напряжение (U)", key: "u", unit: "В" }
+                ],
+                calc: (p) => p.q / p.u,
+                resultLabel: "Емкость (C)",
+                unit: "Ф"
+            },
+
+            // ТЕРМОДИНАМИКА
+            {
+                id: 8,
+                name: "Количество теплоты",
+                category: "Термодинамика",
+                latex: "Q = c m \\Delta T",
+                description: "Энергия, которую тело получает или теряет при нагревании/остывании.",
+                params: [
+                    { label: "Уд. теплоемкость (c)", key: "c", unit: "Дж/кг·К" },
+                    { label: "Масса (m)", key: "m", unit: "кг" },
+                    { label: "Разность температур (ΔT)", key: "dt", unit: "К" }
+                ],
+                calc: (p) => p.c * p.m * p.dt,
+                resultLabel: "Теплота (Q)",
+                unit: "Дж"
+            },
+            {
+                id: 9,
+                name: "Закон Шарля",
+                category: "Термодинамика",
+                latex: "\\frac{P}{T} = const",
+                description: "Давление газа при постоянном объеме (изохорный процесс). Находим P2.",
+                params: [
+                    { label: "Нач. давление (P1)", key: "p1", unit: "Па" },
+                    { label: "Нач. темп. (T1)", key: "t1", unit: "К" },
+                    { label: "Кон. темп. (T2)", key: "t2", unit: "К" }
+                ],
+                calc: (p) => (p.p1 * p.t2) / p.t1,
+                resultLabel: "Кон. давление (P2)",
+                unit: "Па"
+            },
+
+            // ОПТИКА
+            {
+                id: 10,
+                name: "Закон Снеллиуса",
+                category: "Оптика",
+                latex: "n_1 \\sin \\alpha = n_2 \\sin \\beta",
+                description: "Закон преломления света. Находим угол преломления (β) в градусах.",
+                params: [
+                    { label: "Показ. прелом. 1 (n1)", key: "n1", unit: "" },
+                    { label: "Угол падения (α)", key: "a", unit: "°" },
+                    { label: "Показ. прелом. 2 (n2)", key: "n2", unit: "" }
+                ],
+                calc: (p) => (Math.asin((p.n1 * Math.sin(p.a * Math.PI / 180)) / p.n2)) * 180 / Math.PI,
+                resultLabel: "Угол преломления (β)",
+                unit: "°"
+            },
+            {
+                id: 11,
+                name: "Оптическая сила линзы",
+                category: "Оптика",
+                latex: "D = \\frac{1}{F}",
+                description: "Величина, характеризующая преломляющую способность линзы.",
+                params: [
+                    { label: "Фокусное расст. (F)", key: "f", unit: "м" }
+                ],
+                calc: (p) => 1 / p.f,
+                resultLabel: "Оптическая сила (D)",
+                unit: "дптр"
+            },
+
+            // ЯДЕРНАЯ
+            {
+                id: 12,
+                name: "Дефект массы",
+                category: "Ядерная",
+                latex: "\\Delta m = [Zm_p + Nm_n] - M_{яд}",
+                description: "Разность между массой покоя нуклонов и массой ядра.",
+                params: [
+                    { label: "Протонов (Z)", key: "z", unit: "шт" },
+                    { label: "Нейтронов (N)", key: "n", unit: "шт" },
+                    { label: "Масса ядра (M)", key: "m", unit: "а.е.м." }
+                ],
+                calc: (p) => (p.z * 1.007276 + p.n * 1.008665) - p.m,
+                resultLabel: "Дефект массы (Δm)",
+                unit: "а.е.м."
+            },
+            {
+                id: 13,
+                name: "Закон Эйнштейна",
+                category: "Ядерная",
+                latex: "E = m c^2",
+                description: "Энергия покоя тела.",
+                params: [
+                    { label: "Масса (m)", key: "m", unit: "кг" }
+                ],
+                calc: (p) => p.m * 299792458 * 299792458,
+                resultLabel: "Энергия (E)",
+                unit: "Дж"
+            }
+        ];
+
+        let currentCategory = 'all';
+        const resultsGrid = document.getElementById('results-grid');
+        const searchInput = document.getElementById('search-input');
+        const modal = document.getElementById('calc-modal');
+        const modalContent = document.getElementById('modal-content');
+
+        function renderFormulas() {
+            const query = searchInput.value.toLowerCase();
+            const filtered = formulas.filter(f => {
+                const match = f.name.toLowerCase().includes(query) || 
+                            f.category.toLowerCase().includes(query) ||
+                            f.description.toLowerCase().includes(query);
+                return (currentCategory === 'all' || f.category === currentCategory) && match;
+            });
+
+            resultsGrid.innerHTML = '';
+            document.getElementById('empty-state').classList.toggle('hidden', filtered.length > 0);
+
+            filtered.forEach(f => {
+                const card = document.createElement('div');
+                card.className = 'formula-card glass rounded-[2rem] p-6 cursor-pointer shadow-sm flex flex-col h-full';
+                card.onclick = () => openCalculator(f.id);
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-blue-600 bg-blue-50/50 px-2.5 py-1 rounded-lg border border-blue-100">${f.category}</span>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 tracking-tight h-14 overflow-hidden">${f.name}</h3>
+                    <div class="bg-white/40 rounded-xl py-4 mb-4 flex justify-center text-xl shrink-0">
+                        <span class="latex-render">$$${f.latex}$$</span>
+                    </div>
+                    <p class="text-[#86868b] leading-tight text-xs flex-grow">${f.description}</p>
+                    <div class="mt-4 pt-4 border-t border-gray-100 flex items-center text-blue-600 font-semibold text-xs uppercase tracking-tighter">
+                        Рассчитать
+                        <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                `;
+                resultsGrid.appendChild(card);
+            });
+
+            renderMathInElement(document.body, {
+                delimiters: [{left: '$$', right: '$$', display: true}]
+            });
+        }
+
+        function openCalculator(id) {
+            const f = formulas.find(item => item.id === id);
+            let inputsHtml = f.params.map(p => `
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-[#86868b] mb-1.5 ml-1 uppercase tracking-wider">${p.label}</label>
+                    <div class="relative">
+                        <input type="number" step="any" id="input-${p.key}" oninput="calculate(${f.id})" 
+                               class="w-full bg-[#f5f5f7] border-none rounded-xl py-3.5 px-5 text-lg font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all" 
+                               placeholder="0.00">
+                        <span class="absolute right-5 top-3.5 text-xs font-semibold text-[#86868b]">${p.unit}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            modalContent.innerHTML = `
+                <div class="mb-6">
+                    <span class="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-1 block">${f.category}</span>
+                    <h2 class="text-3xl font-bold tracking-tight pr-8">${f.name}</h2>
+                </div>
+                <div class="text-2xl mb-8 p-6 bg-white/50 rounded-3xl border border-white/50 shadow-inner overflow-x-auto no-scrollbar">
+                    $$${f.latex}$$
+                </div>
+                <div class="space-y-2">
+                    ${inputsHtml}
+                </div>
+                <div class="mt-8 p-6 bg-[#1d1d1f] rounded-[2rem] text-white shadow-xl shadow-blue-500/10">
+                    <div class="text-[10px] uppercase tracking-widest opacity-60 mb-1 font-bold">${f.resultLabel}</div>
+                    <div class="text-4xl font-bold tracking-tight overflow-hidden text-ellipsis"><span id="calc-result">0</span> <span class="text-lg font-medium opacity-80">${f.unit}</span></div>
+                </div>
+            `;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            renderMathInElement(modalContent, {
+                delimiters: [{left: '$$', right: '$$', display: true}]
+            });
+        }
+
+        function calculate(id) {
+            const f = formulas.find(item => item.id === id);
+            const params = {};
+            f.params.forEach(p => {
+                const val = parseFloat(document.getElementById(`input-${p.key}`).value);
+                params[p.key] = isNaN(val) ? 0 : val;
+            });
+            
+            try {
+                const result = f.calc(params);
+                const resultDisplay = document.getElementById('calc-result');
+                if (isFinite(result)) {
+                    // Scientific notation for very small/large numbers
+                    if (Math.abs(result) < 0.0001 && result !== 0 || Math.abs(result) > 1000000) {
+                        resultDisplay.innerText = result.toExponential(4);
+                    } else {
+                        resultDisplay.innerText = result.toLocaleString(undefined, { maximumFractionDigits: 6 });
+                    }
+                } else {
+                    resultDisplay.innerText = "—";
+                }
+            } catch (e) {
+                document.getElementById('calc-result').innerText = "Ошибка";
+            }
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Search & Filters Logic
+        searchInput.addEventListener('input', renderFormulas);
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                currentCategory = e.target.dataset.category;
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    b.className = 'cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-white text-[#1d1d1f] text-sm font-medium shadow-sm';
+                });
+                e.target.className = 'cat-btn apple-button whitespace-nowrap px-6 py-2 rounded-full bg-[#1d1d1f] text-white text-sm font-medium';
+                renderFormulas();
+            });
+        });
+
+        window.onclick = (e) => { if(e.target == modal) closeModal(); };
+        window.onload = renderFormulas;
+    </script>
+</body>
+</html>
